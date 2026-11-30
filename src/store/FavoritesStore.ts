@@ -1,4 +1,5 @@
 import { STORAGE_KEYS, LEGACY_STORAGE_KEYS } from '../constants'
+import { canonicalTimezoneId } from '../utils/timezone'
 
 let migrated = false
 
@@ -24,7 +25,9 @@ export function getFavorites(): string[] {
     const raw = localStorage.getItem(STORAGE_KEYS.favorites)
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+    if (!Array.isArray(parsed)) return []
+    /* Pre-rename IDs (e.g. Europe/Kiev) saved by older searches map to current names */
+    return [...new Set(parsed.filter((x): x is string => typeof x === 'string').map(canonicalTimezoneId))]
   } catch {
     return []
   }

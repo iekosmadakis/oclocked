@@ -42,7 +42,7 @@ export const TimezoneCard = memo(function TimezoneCard({
   isFavorite,
   onToggleFavorite,
 }: TimezoneCardProps) {
-  const [copied, setCopied] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const time = getTimeInTimezone(baseTime, item.id, use24h)
@@ -53,16 +53,22 @@ export const TimezoneCard = memo(function TimezoneCard({
   const diffHours = getTimeDiffHours(baseTime, item.id, userTimezone)
   const showDate = date !== userDate
 
-  const handleCopyTime = useCallback((e: React.MouseEvent) => {
+  const handleCopyTime = useCallback((e: React.MouseEvent | React.KeyboardEvent) => {
     const abbr = getTimezoneAbbr(baseTime, item.id)
     const text = e.shiftKey
       ? `${getTimeInTimezone(baseTime, item.id, true)} ${offset} (${date})`
       : `${time} ${abbr} (${date})`
-    navigator.clipboard.writeText(text).then(() => {
+    const flash = (status: 'copied' | 'failed') => {
       if (timerRef.current) clearTimeout(timerRef.current)
-      setCopied(true)
-      timerRef.current = setTimeout(() => setCopied(false), 1200)
-    })
+      setCopyStatus(status)
+      timerRef.current = setTimeout(() => setCopyStatus(null), 1200)
+    }
+    /* The Clipboard API is missing on insecure origins and rejects when permission is denied */
+    if (!navigator.clipboard) {
+      flash('failed')
+      return
+    }
+    navigator.clipboard.writeText(text).then(() => flash('copied'), () => flash('failed'))
   }, [baseTime, item.id, use24h, time, date, offset])
 
   return (
@@ -81,11 +87,17 @@ export const TimezoneCard = memo(function TimezoneCard({
       <div
         className={`${styles.time} ${styles.timeCopyable}`}
         onClick={handleCopyTime}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            handleCopyTime(e)
+          }
+        }}
         title="Click to copy · Shift+click for UTC format"
         role="button"
         tabIndex={0}
       >
-        {copied ? 'Copied!' : time}
+        {copyStatus === 'copied' ? 'Copied!' : copyStatus === 'failed' ? 'Copy failed' : time}
       </div>
       <div className={styles.meta}>
         <span className={styles.offset}>{offset}</span>
@@ -100,7 +112,7 @@ export const TimezoneCard = memo(function TimezoneCard({
         <span className={styles.dayNight} title={day ? 'Day' : 'Night'} aria-hidden>
           {day ? '☀' : '☽'}
         </span>
-        <span className={styles.tzId}>{item.id}</span>
+        <span className={styles.tzId} title={item.id}>{item.id}</span>
         {showDate && <span className={styles.date}>{date}</span>}
       </div>
     </article>
