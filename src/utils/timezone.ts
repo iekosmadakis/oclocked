@@ -181,7 +181,7 @@ export function isDaytime(date: Date, timezoneId: string): boolean {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
-/* 24 samples about 15 days apart, covering the coming year */
+/* 24 samples about 15 days apart cover a year */
 const SAMPLES = 24
 const SAMPLE_DAYS = 15.25
 /*
@@ -192,30 +192,35 @@ const SAMPLE_DAYS = 15.25
 const MIN_STANDARD_SAMPLES = 5
 const standardOffsets = new Map<string, number | null>()
 
+/** The lowest offset a zone keeps for over two months of the year starting at startDay. */
+function getLowestLastingOffset(timezoneId: string, startDay: number): number | null {
+  const counts = new Map<number, number>()
+  for (let i = 0; i < SAMPLES; i++) {
+    const off = getOffsetMinutes(new Date((startDay + i * SAMPLE_DAYS) * DAY_MS), timezoneId)
+    if (off === null) return null
+    counts.set(off, (counts.get(off) ?? 0) + 1)
+  }
+  let lowest: number | null = null
+  for (const [off, n] of counts) {
+    if (n >= MIN_STANDARD_SAMPLES && (lowest === null || off < lowest)) lowest = off
+  }
+  return lowest
+}
+
 /**
- * A zone's standard offset: the lowest offset it keeps for over two months of the coming year.
- * Looking ahead, rather than at the calendar year's January and July, ignores an offset the zone
- * has left for good (Morocco moved to UTC+0 in September 2026), and Ireland's summer time counts
- * as DST.
+ * A zone's standard offset, judged from the year before and the year after the date rather than
+ * the calendar year's January and July. Taking the higher of the two keeps a lower offset the zone
+ * moves to for good (Morocco's UTC+0 from September 2026) from making the time before the move look
+ * like DST. Ireland's summer time counts as DST, as elsewhere.
  */
 function getStandardOffset(date: Date, timezoneId: string): number | null {
   const day = Math.floor(date.getTime() / DAY_MS)
   const key = `${timezoneId}|${day}`
   const cached = standardOffsets.get(key)
   if (cached !== undefined) return cached
-  const counts = new Map<number, number>()
-  for (let i = 0; i < SAMPLES; i++) {
-    const off = getOffsetMinutes(new Date((day + i * SAMPLE_DAYS) * DAY_MS), timezoneId)
-    if (off === null) {
-      counts.clear()
-      break
-    }
-    counts.set(off, (counts.get(off) ?? 0) + 1)
-  }
-  let standard: number | null = null
-  for (const [off, n] of counts) {
-    if (n >= MIN_STANDARD_SAMPLES && (standard === null || off < standard)) standard = off
-  }
+  const before = getLowestLastingOffset(timezoneId, day - SAMPLES * SAMPLE_DAYS)
+  const after = getLowestLastingOffset(timezoneId, day)
+  const standard = before === null || after === null ? null : Math.max(before, after)
   if (standardOffsets.size > 5000) standardOffsets.clear()
   standardOffsets.set(key, standard)
   return standard
