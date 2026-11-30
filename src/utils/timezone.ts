@@ -181,31 +181,44 @@ export function isDaytime(date: Date, timezoneId: string): boolean {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+/* 24 samples about 15 days apart, covering the coming year */
+const SAMPLES = 24
+const SAMPLE_DAYS = 15.25
+/*
+ * An offset needs 5+ samples (over two months) to count as standard time. Real standard time lasts
+ * 4+ months a year; this skips shorter breaks such as Morocco's 5-6 week switch to UTC+0 for
+ * Ramadan, which browsers with older time zone data still have.
+ */
+const MIN_STANDARD_SAMPLES = 5
 const standardOffsets = new Map<string, number | null>()
 
 /**
- * A zone's standard offset: the lowest offset it uses in the year from the given day. Unlike the
- * offsets of that calendar year's January and July, this ignores offsets a zone has left for good
- * (Morocco moved to UTC+0 in September 2026), and Ireland's summer time counts as DST, as elsewhere.
+ * A zone's standard offset: the lowest offset it keeps for over two months of the coming year.
+ * Looking ahead, rather than at the calendar year's January and July, ignores an offset the zone
+ * has left for good (Morocco moved to UTC+0 in September 2026), and Ireland's summer time counts
+ * as DST.
  */
 function getStandardOffset(date: Date, timezoneId: string): number | null {
   const day = Math.floor(date.getTime() / DAY_MS)
   const key = `${timezoneId}|${day}`
   const cached = standardOffsets.get(key)
   if (cached !== undefined) return cached
-  let min: number | null = null
-  /* Twice-monthly samples: every zone stays on its standard offset for a month or more at a time */
-  for (let i = 0; i <= 24; i++) {
-    const off = getOffsetMinutes(new Date((day + i * 15.25) * DAY_MS), timezoneId)
+  const counts = new Map<number, number>()
+  for (let i = 0; i < SAMPLES; i++) {
+    const off = getOffsetMinutes(new Date((day + i * SAMPLE_DAYS) * DAY_MS), timezoneId)
     if (off === null) {
-      min = null
+      counts.clear()
       break
     }
-    if (min === null || off < min) min = off
+    counts.set(off, (counts.get(off) ?? 0) + 1)
+  }
+  let standard: number | null = null
+  for (const [off, n] of counts) {
+    if (n >= MIN_STANDARD_SAMPLES && (standard === null || off < standard)) standard = off
   }
   if (standardOffsets.size > 5000) standardOffsets.clear()
-  standardOffsets.set(key, min)
-  return min
+  standardOffsets.set(key, standard)
+  return standard
 }
 
 /** True while a zone is ahead of its standard offset, i.e. on daylight saving (summer) time. */
