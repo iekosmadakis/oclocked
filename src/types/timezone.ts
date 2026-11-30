@@ -6,10 +6,10 @@ export interface TimezoneItem {
   popularityRank: number
 }
 
-/** A searchable timezone (current IANA ID + display city). */
+/** A searchable city (current IANA ID + display city). */
 export interface TimezoneSearchEntry {
   id: string
   city: string
-  /** City name before an IANA rename (e.g. "Kiev"), so old spellings still match. */
-  formerCity?: string
+  /** Other names that find this city: the zone's own name ("Malta" for Valletta) or a pre-rename one ("Kiev"). */
+  aliases?: string[]
 }

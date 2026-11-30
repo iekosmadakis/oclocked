@@ -25,12 +25,46 @@ export const TZ_ABBREVIATIONS: Record<string, string> = {
   GST: 'Asia/Dubai',
 }
 
+/** Summer-time names for the abbreviations above whose zones observe DST. */
+const DAYLIGHT_ABBREVIATIONS: Record<string, string> = {
+  GMT: 'BST',
+  EST: 'EDT',
+  CST: 'CDT',
+  MST: 'MDT',
+  PST: 'PDT',
+  CET: 'CEST',
+  EET: 'EEST',
+  AEST: 'AEDT',
+  NZST: 'NZDT',
+}
+
+/** Display label for a TZ_ABBREVIATIONS key at a date: "EST" in winter, "EDT" in summer, "CST (CN)" for CST_CN. */
+export function abbreviationLabel(abbr: string, date: Date): string {
+  if (abbr === 'CST_CN') return 'CST (CN)'
+  const daylight = DAYLIGHT_ABBREVIATIONS[abbr]
+  return daylight && isDst(date, TZ_ABBREVIATIONS[abbr]) ? daylight : abbr
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+/* Creating an Intl.DateTimeFormat costs far more than using one, and every card formats several times a second */
+function getFormatter(timezoneId: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${timezoneId}|${JSON.stringify(options)}`
+  let formatter = formatters.get(key)
+  if (!formatter) {
+    /* Throws RangeError for an unknown zone, so invalid IDs are never cached */
+    formatter = new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezoneId })
+    formatters.set(key, formatter)
+  }
+  return formatter
+}
+
 function formatInZone(
   date: Date,
   timezoneId: string,
   options: Intl.DateTimeFormatOptions
 ): string {
-  return new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezoneId }).format(date)
+  return getFormatter(timezoneId, options).format(date)
 }
 
 function formatPartsInZone(
@@ -38,16 +72,23 @@ function formatPartsInZone(
   timezoneId: string,
   options: Intl.DateTimeFormatOptions
 ): Intl.DateTimeFormatPart[] {
-  return new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezoneId }).formatToParts(date)
+  return getFormatter(timezoneId, options).formatToParts(date)
 }
 
+const validity = new Map<string, boolean>()
+
 export function isValidTimezone(timezoneId: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: timezoneId }).format(new Date())
-    return true
-  } catch {
-    return false
+  let valid = validity.get(timezoneId)
+  if (valid === undefined) {
+    try {
+      getFormatter(timezoneId, {})
+      valid = true
+    } catch {
+      valid = false
+    }
+    validity.set(timezoneId, valid)
   }
+  return valid
 }
 
 export function getTimeInTimezone(
@@ -121,6 +162,13 @@ export function getTimeDiffHours(
   return (targetOff - userOff) / 60
 }
 
+/** Formats an hour difference: 2 -> "+2h", -3.5 -> "-3.5h", 5.75 -> "+5.75h", 0 -> "same". */
+export function formatHourDiff(hours: number): string {
+  if (hours === 0) return 'same'
+  /* Two decimals keep :45 offsets exact (5.75, not 5.8) */
+  return `${hours > 0 ? '+' : ''}${Number(hours.toFixed(2))}h`
+}
+
 export function isDaytime(date: Date, timezoneId: string): boolean {
   try {
     /* h23 so the hour part is 0-23; en-US defaults to a 12h clock ("11" for 11 PM) */
@@ -132,20 +180,39 @@ export function isDaytime(date: Date, timezoneId: string): boolean {
   }
 }
 
-export function isDst(date: Date, timezoneId: string): boolean {
-  try {
-    const y = date.getFullYear()
-    const jan = new Date(y, 0, 15)
-    const jul = new Date(y, 6, 15)
-    const janOff = getOffsetMinutes(jan, timezoneId)
-    const julOff = getOffsetMinutes(jul, timezoneId)
-    const nowOff = getOffsetMinutes(date, timezoneId)
-    if (janOff === null || julOff === null || nowOff === null) return false
-    const std = Math.min(janOff, julOff)
-    return nowOff !== std
-  } catch {
-    return false
+const DAY_MS = 24 * 60 * 60 * 1000
+const standardOffsets = new Map<string, number | null>()
+
+/**
+ * A zone's standard offset: the lowest offset it uses in the year from the given day. Unlike the
+ * offsets of that calendar year's January and July, this ignores offsets a zone has left for good
+ * (Morocco moved to UTC+0 in September 2026), and Ireland's summer time counts as DST, as elsewhere.
+ */
+function getStandardOffset(date: Date, timezoneId: string): number | null {
+  const day = Math.floor(date.getTime() / DAY_MS)
+  const key = `${timezoneId}|${day}`
+  const cached = standardOffsets.get(key)
+  if (cached !== undefined) return cached
+  let min: number | null = null
+  /* Twice-monthly samples: every zone stays on its standard offset for a month or more at a time */
+  for (let i = 0; i <= 24; i++) {
+    const off = getOffsetMinutes(new Date((day + i * 15.25) * DAY_MS), timezoneId)
+    if (off === null) {
+      min = null
+      break
+    }
+    if (min === null || off < min) min = off
   }
+  if (standardOffsets.size > 5000) standardOffsets.clear()
+  standardOffsets.set(key, min)
+  return min
+}
+
+/** True while a zone is ahead of its standard offset, i.e. on daylight saving (summer) time. */
+export function isDst(date: Date, timezoneId: string): boolean {
+  const now = getOffsetMinutes(date, timezoneId)
+  const standard = getStandardOffset(date, timezoneId)
+  return now !== null && standard !== null && now > standard
 }
 
 /** Converts an hour:minute from one timezone to another via offset arithmetic. */
@@ -239,8 +306,40 @@ export function canonicalTimezoneId(id: string): string {
   return LEGACY_TIMEZONE_IDS.get(id) ?? id
 }
 
-function cityFromId(id: string): string {
+/** City named in an IANA ID: "America/Port_of_Spain" -> "Port of Spain". */
+export function cityFromId(id: string): string {
   return id.split('/').pop()?.replace(/_/g, ' ') ?? id
+}
+
+/** Identifies one city in a zone ("America/Chicago|Houston"), since several cities share a zone. */
+export function cityKey(id: string, city: string): string {
+  return `${id}|${city}`
+}
+
+/**
+ * Splits a city key into its current zone ID and city. A bare zone ID, saved before keys carried
+ * the city, gets the city defaultCity picks for it (by default the one named in the ID).
+ */
+export function parseCityKey(
+  key: string,
+  defaultCity: (id: string) => string = cityFromId
+): { id: string; city: string } {
+  const sep = key.indexOf('|')
+  const id = canonicalTimezoneId(sep === -1 ? key : key.slice(0, sep))
+  const city = sep === -1 ? '' : key.slice(sep + 1).trim()
+  return { id, city: city || defaultCity(id) }
+}
+
+/**
+ * Maps an IANA ID to the grid's region sections (REGION_ORDER), e.g. "America/Halifax" -> "Americas".
+ * The raw prefix ("America", "Pacific") matches no section, so those cards would never render.
+ */
+export function regionFromId(id: string): string {
+  const prefix = id.split('/')[0]
+  if (prefix === 'Europe' || prefix === 'Asia' || prefix === 'Africa') return prefix
+  if (prefix === 'America') return 'Americas'
+  if (prefix === 'Australia' || prefix === 'Pacific') return 'Oceania'
+  return 'Other'
 }
 
 /** Current ID -> city name before the rename, where it differs (e.g. "Europe/Kyiv" -> "Kiev"). */
@@ -250,45 +349,78 @@ const FORMER_CITY = new Map(
     .map(([legacy, current]): [string, string] => [current, cityFromId(legacy)])
 )
 
+/** Lowercase without accents, so "sao paulo" finds "São Paulo". */
+function foldName(name: string): string {
+  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 let searchList: TimezoneSearchEntry[] | null = null
 
-/** Returns every searchable timezone under its current IANA name (built once, then cached). */
+/**
+ * Returns every searchable city: the app's own list first (popular first, with proper names such as
+ * "São Paulo", and cities that share a zone like Mumbai or Boston), then every other IANA zone under
+ * the city in its ID. A zone the app already lists adds its own name as an alias ("Malta" finds
+ * Valletta) rather than a duplicate entry. Built once, then cached.
+ */
 export function getTimezoneSearchList(): TimezoneSearchEntry[] {
   if (searchList) return searchList
   let ids: string[] = []
   try {
     if (typeof Intl.supportedValuesOf === 'function') ids = Intl.supportedValuesOf('timeZone')
   } catch { /* fall through */ }
-  if (ids.length > 0) {
-    const current = [...new Set(ids.map(canonicalTimezoneId))].sort()
-    searchList = current.map((id) => ({ id, city: cityFromId(id), formerCity: FORMER_CITY.get(id) }))
-    return searchList
-  }
+
+  const entries: TimezoneSearchEntry[] = []
+  const citiesByZone = new Map<string, TimezoneSearchEntry[]>()
   const seen = new Set<string>()
-  searchList = []
   for (const t of ALL_TIMEZONES) {
-    const key = `${t.id}|${t.city}`
-    if (!seen.has(key)) {
-      seen.add(key)
-      searchList.push({ id: t.id, city: t.city })
+    const id = canonicalTimezoneId(t.id)
+    const key = cityKey(id, t.city)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const entry: TimezoneSearchEntry = { id, city: t.city }
+    entries.push(entry)
+    citiesByZone.set(id, [...(citiesByZone.get(id) ?? []), entry])
+  }
+
+  for (const id of [...new Set(ids.map(canonicalTimezoneId))].sort()) {
+    const zoneCity = cityFromId(id)
+    const former = FORMER_CITY.get(id)
+    const cities = citiesByZone.get(id)
+    if (!cities) {
+      entries.push(former ? { id, city: zoneCity, aliases: [former] } : { id, city: zoneCity })
+      continue
+    }
+    const covers = (entry: TimezoneSearchEntry, name: string) =>
+      foldName(entry.city).includes(foldName(name))
+    const target = cities.find((c) => covers(c, zoneCity)) ?? cities[0]
+    for (const name of former ? [zoneCity, former] : [zoneCity]) {
+      if (!cities.some((c) => covers(c, name))) target.aliases = [...(target.aliases ?? []), name]
     }
   }
+  searchList = entries
   return searchList
 }
 
+/** Matches city, alias or zone ID, ignoring case and accents; exact and prefix name matches rank first. */
 export function searchTimezones(
   query: string,
   allTimezones: TimezoneSearchEntry[],
   limit = 20
 ): TimezoneSearchEntry[] {
-  const q = query.toLowerCase().trim()
+  const q = foldName(query.trim())
   if (!q) return []
+  const idQuery = q.replace(/ /g, '_')
+  const rank = (tz: TimezoneSearchEntry): number => {
+    const names = [tz.city, ...(tz.aliases ?? [])].map(foldName)
+    if (names.some((n) => n === q)) return 0
+    if (names.some((n) => n.startsWith(q))) return 1
+    if (names.some((n) => n.includes(q))) return 2
+    return tz.id.toLowerCase().includes(idQuery) ? 3 : -1
+  }
   return allTimezones
-    .filter(
-      (tz) =>
-        tz.id.toLowerCase().includes(q) ||
-        tz.city.toLowerCase().includes(q) ||
-        (tz.formerCity?.toLowerCase().includes(q) ?? false)
-    )
+    .map((tz) => ({ tz, r: rank(tz) }))
+    .filter((m) => m.r >= 0)
+    .sort((a, b) => a.r - b.r)
     .slice(0, limit)
+    .map((m) => m.tz)
 }

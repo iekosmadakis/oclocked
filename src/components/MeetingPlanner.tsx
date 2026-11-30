@@ -6,8 +6,11 @@ import {
   getUtcOffset,
   getOffsetMinutes,
   isValidTimezone,
+  cityKey,
+  parseCityKey,
 } from '../utils/timezone'
-import { getPlannerTimezones, savePlannerTimezones } from '../store/PlannerStore'
+import { getPlannerCities, savePlannerCities } from '../store/PlannerStore'
+import { STORAGE_KEYS } from '../constants'
 import { useClickOutside } from '../hooks/useClickOutside'
 import styles from './MeetingPlanner.module.css'
 
@@ -128,34 +131,54 @@ function describeOverlap(windows: OverlapWindow[], use24h: boolean): string {
 
 /** Meeting planner with 24h timeline showing work hour overlap across timezones. */
 export function MeetingPlanner({ baseTime, use24h, userTimezone, workStart, workEnd }: MeetingPlannerProps) {
-  const [zones, setZones] = useState<string[]>(getPlannerTimezones)
+  /* City keys ("America/Chicago|Houston"), so a city added from search keeps its name */
+  const [cities, setCities] = useState<string[]>(getPlannerCities)
   const [query, setQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const searchRef = useRef<HTMLDivElement>(null)
   const allTimezones = getTimezoneSearchList()
 
+  const entries = useMemo(
+    () => cities.map((key) => ({ key, ...parseCityKey(key) })),
+    [cities]
+  )
+  const zones = useMemo(() => entries.map((e) => e.id), [entries])
+
   useEffect(() => {
-    savePlannerTimezones(zones)
-  }, [zones])
+    savePlannerCities(cities)
+  }, [cities])
+
+  useEffect(() => {
+    /* Another tab changed the planner: adopt its list so the next save here doesn't overwrite it */
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.planner || e.key === null) setCities(getPlannerCities())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   useClickOutside(searchRef, useCallback(() => setSearchFocused(false), []), searchFocused)
 
   const results = useMemo(
-    () => searchTimezones(query, allTimezones, 8).filter((tz) => !zones.includes(tz.id)),
-    [query, allTimezones, zones]
+    () =>
+      searchTimezones(query, allTimezones, 8).filter(
+        (tz) => !cities.includes(cityKey(tz.id, tz.city))
+      ),
+    [query, allTimezones, cities]
   )
 
   const showResults = searchFocused && query.trim().length > 0
 
-  const addZone = useCallback((id: string) => {
-    if (zones.length >= MAX_ZONES || zones.includes(id)) return
+  const addCity = useCallback((id: string, city: string) => {
+    const key = cityKey(id, city)
+    if (cities.length >= MAX_ZONES || cities.includes(key)) return
     if (!isValidTimezone(id)) return
-    setZones((prev) => [...prev, id])
+    setCities((prev) => [...prev, key])
     setQuery('')
-  }, [zones])
+  }, [cities])
 
-  const removeZone = useCallback((id: string) => {
-    setZones((prev) => prev.filter((z) => z !== id))
+  const removeCity = useCallback((key: string) => {
+    setCities((prev) => prev.filter((k) => k !== key))
   }, [])
 
   const userOff = getOffsetMinutes(baseTime, userTimezone)
@@ -184,10 +207,10 @@ export function MeetingPlanner({ baseTime, use24h, userTimezone, workStart, work
             <div className={styles.searchResults}>
               {results.map((tz) => (
                 <button
-                  key={tz.id}
+                  key={cityKey(tz.id, tz.city)}
                   type="button"
                   className={styles.searchRow}
-                  onClick={() => addZone(tz.id)}
+                  onClick={() => addCity(tz.id, tz.city)}
                 >
                   <span className={styles.searchCity}>{tz.city}</span>
                   <span className={styles.searchId}>{tz.id}</span>
@@ -198,16 +221,14 @@ export function MeetingPlanner({ baseTime, use24h, userTimezone, workStart, work
         </div>
         {zones.length > 0 && (
           <div className={styles.chips}>
-            {zones.map((id) => (
-              <span key={id} className={styles.chip}>
-                <span className={styles.chipLabel}>
-                  {id.split('/').pop()?.replace(/_/g, ' ')}
-                </span>
+            {entries.map(({ key, city }) => (
+              <span key={key} className={styles.chip}>
+                <span className={styles.chipLabel}>{city}</span>
                 <button
                   type="button"
                   className={styles.chipRemove}
-                  onClick={() => removeZone(id)}
-                  aria-label={`Remove ${id}`}
+                  onClick={() => removeCity(key)}
+                  aria-label={`Remove ${city}`}
                 >
                   ×
                 </button>
@@ -234,11 +255,10 @@ export function MeetingPlanner({ baseTime, use24h, userTimezone, workStart, work
       {zones.length > 0 && (
         <div className={styles.timeline}>
           <div className={styles.barsArea}>
-            {zones.map((tz) => {
+            {entries.map(({ key, id: tz, city }) => {
               const off = getOffsetMinutes(baseTime, tz)
-              const city = tz.split('/').pop()?.replace(/_/g, ' ') ?? tz
               return (
-                <div key={tz} className={styles.row}>
+                <div key={key} className={styles.row}>
                   <div className={styles.label}>
                     <span className={styles.labelCity}>{city}</span>
                     <span className={styles.labelTime}>

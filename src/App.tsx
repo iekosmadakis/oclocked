@@ -4,6 +4,7 @@ import type { TabId } from './components/SegmentedTabs'
 import type { TimezoneItem } from './types/timezone'
 import type { SortOption } from './utils/timezone'
 import { getSettings } from './store/SettingsStore'
+import { STORAGE_KEYS } from './constants'
 
 /** Resolves user IANA timezone via Intl API. */
 function getUserTimezone(): string {
@@ -87,9 +88,19 @@ export function App() {
     setIsLive(isLive)
   }, [])
 
+  useEffect(() => {
+    /* Settings changed in another tab (null key: that tab cleared storage) */
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.settings || e.key === null) setSettings(getSettings())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   const handleAddTimezone = useCallback((item: TimezoneItem) => {
+    /* Per city, not per zone: adding Dallas after Houston (both America/Chicago) keeps both */
     setCustomTimezones((prev) =>
-      prev.some((t) => t.id === item.id) ? prev : [...prev, item]
+      prev.some((t) => t.id === item.id && t.city === item.city) ? prev : [...prev, item]
     )
   }, [])
 

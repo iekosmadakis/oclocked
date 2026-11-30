@@ -79,9 +79,13 @@ body {
   #root { padding: 0 max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left)); }
 }
 
+/*
+ * Column minimums are explicit (minmax(0, 1fr), not 1fr, whose minimum is the content width) so a card
+ * with long content can't widen its column and push the grid past the page edge.
+ */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -91,11 +95,11 @@ body {
 
 @media (min-width: 640px) {
   .grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
   }
 }
 
 @media (min-width: 1024px) {
-  .grid { grid-template-columns: repeat(4, 1fr); }
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

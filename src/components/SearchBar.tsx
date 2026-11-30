@@ -1,5 +1,13 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { getTimezoneSearchList, searchTimezones, getTimeInTimezone, getTimeDiffHours } from '../utils/timezone'
+import {
+  getTimezoneSearchList,
+  searchTimezones,
+  getTimeInTimezone,
+  getTimeDiffHours,
+  formatHourDiff,
+  regionFromId,
+  cityKey,
+} from '../utils/timezone'
 import { FAVORITES_EVENT } from '../constants'
 import { addFavorite, getFavorites } from '../store/FavoritesStore'
 import { useClickOutside } from '../hooks/useClickOutside'
@@ -12,22 +20,17 @@ interface SearchBarProps {
   onAddTimezone: (item: TimezoneItem) => void
 }
 
+/* City names arrive properly cased ("Port of Spain", "Xi'an"); title-casing them would mangle that */
 function tzToItem(id: string, city: string): TimezoneItem {
   return {
     id,
-    city: city.replace(/\b\w/g, (c) => c.toUpperCase()),
-    region: id.split('/')[0] ?? 'Other',
+    city,
+    region: regionFromId(id),
     popularityRank: 999,
   }
 }
 
 const USER_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone
-
-function formatDiff(hours: number): string {
-  if (hours === 0) return 'same'
-  const sign = hours > 0 ? '+' : ''
-  return Number.isInteger(hours) ? `${sign}${hours}h` : `${sign}${hours.toFixed(1)}h`
-}
 
 /** Search input with dropdown to add IANA timezones. */
 export function SearchBar({ baseTime, use24h, onAddTimezone }: SearchBarProps) {
@@ -55,7 +58,7 @@ export function SearchBar({ baseTime, use24h, onAddTimezone }: SearchBarProps) {
 
   const handleAdd = useCallback(
     (id: string, city: string) => {
-      addFavorite(id)
+      addFavorite(cityKey(id, city))
       onAddTimezone(tzToItem(id, city))
       window.dispatchEvent(new Event(FAVORITES_EVENT))
       setQuery('')
@@ -84,11 +87,11 @@ export function SearchBar({ baseTime, use24h, onAddTimezone }: SearchBarProps) {
             <p className={styles.empty}>No timezones found</p>
           ) : (
             results.map((tz) => {
-              const alreadyAdded = favSet.has(tz.id)
+              const alreadyAdded = favSet.has(cityKey(tz.id, tz.city))
               const diff = getTimeDiffHours(baseTime, tz.id, USER_TZ)
               return (
                 <button
-                  key={`${tz.id}|${tz.city}`}
+                  key={cityKey(tz.id, tz.city)}
                   type="button"
                   role="option"
                   className={styles.row}
@@ -102,7 +105,7 @@ export function SearchBar({ baseTime, use24h, onAddTimezone }: SearchBarProps) {
                   <div className={styles.right}>
                     {diff !== null && (
                       <span className={`${styles.diff} ${diff === 0 ? styles.diffSame : diff > 0 ? styles.diffAhead : styles.diffBehind}`}>
-                        {formatDiff(diff)}
+                        {formatHourDiff(diff)}
                       </span>
                     )}
                     <span className={styles.time}>{getTimeInTimezone(baseTime, tz.id, use24h)}</span>

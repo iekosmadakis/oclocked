@@ -1,57 +1,58 @@
 import { STORAGE_KEYS, LEGACY_STORAGE_KEYS } from '../constants'
-import { canonicalTimezoneId } from '../utils/timezone'
+import { ALL_LOOKUP } from '../data/popularTimezones'
+import { cityFromId, cityKey, parseCityKey } from '../utils/timezone'
+import { readStorage, writeStorage, removeStorage } from './storage'
 
 let migrated = false
 
-/** Migrates data from legacy key to current key (one-time). */
+/** Moves favorites saved under the legacy key to the current key (one-time; never overwrites). */
 function migrateFromLegacy(): void {
   if (migrated) return
   migrated = true
-  try {
-    const legacy = localStorage.getItem(LEGACY_STORAGE_KEYS.favorites)
-    if (legacy) {
-      localStorage.setItem(STORAGE_KEYS.favorites, legacy)
-      localStorage.removeItem(LEGACY_STORAGE_KEYS.favorites)
-    }
-  } catch {
-    /* ignore */
-  }
+  const legacy = readStorage(LEGACY_STORAGE_KEYS.favorites)
+  if (legacy === null) return
+  if (readStorage(STORAGE_KEYS.favorites) === null) writeStorage(STORAGE_KEYS.favorites, legacy)
+  removeStorage(LEGACY_STORAGE_KEYS.favorites)
 }
 
-/** Returns the list of favorited timezone IDs from localStorage. */
+/* Favorites used to be bare zone IDs; keep showing the city the Favorites tab showed for them */
+function defaultCity(id: string): string {
+  return ALL_LOOKUP.get(id)?.city ?? cityFromId(id)
+}
+
+/** Returns the favorited cities as city keys ("Europe/Madrid|Barcelona"), in the order added. */
 export function getFavorites(): string[] {
+  migrateFromLegacy()
+  const raw = readStorage(STORAGE_KEYS.favorites)
+  if (!raw) return []
   try {
-    migrateFromLegacy()
-    const raw = localStorage.getItem(STORAGE_KEYS.favorites)
-    if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []
-    /* Pre-rename IDs (e.g. Europe/Kiev) saved by older searches map to current names */
-    return [...new Set(parsed.filter((x): x is string => typeof x === 'string').map(canonicalTimezoneId))]
+    /* Pre-rename IDs (e.g. Europe/Kiev) saved by older versions map to current names */
+    const keys = parsed
+      .filter((x): x is string => typeof x === 'string')
+      .map((key) => {
+        const { id, city } = parseCityKey(key, defaultCity)
+        return cityKey(id, city)
+      })
+    return [...new Set(keys)]
   } catch {
     return []
   }
 }
 
-/** Adds a timezone ID to favorites. */
-export function addFavorite(id: string): void {
+function saveFavorites(keys: string[]): void {
+  writeStorage(STORAGE_KEYS.favorites, JSON.stringify(keys))
+}
+
+/** Adds a city (by city key) to favorites. */
+export function addFavorite(key: string): void {
   const favs = getFavorites()
-  if (!favs.includes(id)) {
-    localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify([...favs, id]))
-  }
+  if (!favs.includes(key)) saveFavorites([...favs, key])
 }
 
-function removeFavorite(id: string): void {
-  const favs = getFavorites().filter((f) => f !== id)
-  localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(favs))
-}
-
-function isFavorite(id: string): boolean {
-  return getFavorites().includes(id)
-}
-
-/** Toggles a timezone ID in favorites. */
-export function toggleFavorite(id: string): void {
-  if (isFavorite(id)) removeFavorite(id)
-  else addFavorite(id)
+/** Adds or removes a city (by city key). */
+export function toggleFavorite(key: string): void {
+  const favs = getFavorites()
+  saveFavorites(favs.includes(key) ? favs.filter((f) => f !== key) : [...favs, key])
 }
