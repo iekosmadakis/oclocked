@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect, useCallback } from 'react'
 import type { TimezoneItem } from '../types/timezone'
 import type { SortOption } from '../utils/timezone'
-import { getDateInTimezone, isValidTimezone } from '../utils/timezone'
+import { cityKey, getDateInTimezone, isValidTimezone } from '../utils/timezone'
 import { TimezoneCard } from './TimezoneCard'
 import { FAVORITES_EVENT, REGION_ORDER } from '../constants'
 import { getFavorites, toggleFavorite } from '../store/FavoritesStore'
@@ -40,7 +40,8 @@ export function TimezoneGrid({
     )
     const map = new Map<string, TimezoneItem[]>()
     for (const item of validItems) {
-      const region = item.region || 'Other'
+      /* Unknown regions go to Other; the default order only renders REGION_ORDER sections */
+      const region = (REGION_ORDER as readonly string[]).includes(item.region) ? item.region : 'Other'
       if (!map.has(region)) map.set(region, [])
       map.get(region)!.push(item)
     }
@@ -52,8 +53,8 @@ export function TimezoneGrid({
     return { byRegion: map, validCount: validItems.length }
   }, [items, sortBy])
 
-  const handleToggleFavorite = useCallback((id: string) => {
-    toggleFavorite(id)
+  const handleToggleFavorite = useCallback((key: string) => {
+    toggleFavorite(key)
     window.dispatchEvent(new Event(FAVORITES_EVENT))
   }, [])
 
@@ -83,18 +84,22 @@ export function TimezoneGrid({
               <div className={styles.ruler} />
             </div>
             <div className="grid">
-              {regionItems.map((item) => (
-                <TimezoneCard
-                  key={`${item.id}-${item.city}`}
-                  item={item}
-                  baseTime={baseTime}
-                  use24h={use24h}
-                  userDate={userDate}
-                  userTimezone={userTimezone}
-                  isFavorite={favSet.has(item.id)}
-                  onToggleFavorite={() => handleToggleFavorite(item.id)}
-                />
-              ))}
+              {regionItems.map((item) => {
+                /* Favorites are per city: starring Houston doesn't star Chicago, though both use America/Chicago */
+                const key = cityKey(item.id, item.city)
+                return (
+                  <TimezoneCard
+                    key={key}
+                    item={item}
+                    baseTime={baseTime}
+                    use24h={use24h}
+                    userDate={userDate}
+                    userTimezone={userTimezone}
+                    isFavorite={favSet.has(key)}
+                    onToggleFavorite={() => handleToggleFavorite(key)}
+                  />
+                )
+              })}
             </div>
           </section>
         )

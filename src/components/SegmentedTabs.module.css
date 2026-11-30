@@ -9,7 +9,8 @@
 }
 
 .tab {
-  padding: 6px 12px;
+  /* Narrow padding below 360px so all four tabs fit a 320px screen untruncated */
+  padding: 6px 9px;
   font-size: 12px;
   font-weight: 500;
   font-family: inherit;
@@ -25,6 +26,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (min-width: 360px) {
+  .tab { padding: 6px 12px; }
 }
 
 @media (min-width: 640px) {
@@ -53,9 +58,13 @@
 }
 
 .planner {
-  margin-left: 6px;
+  margin-left: 4px;
   border-left: 1px solid var(--border);
-  padding-left: 14px;
+  padding-left: 10px;
+}
+
+@media (min-width: 360px) {
+  .planner { margin-left: 6px; padding-left: 14px; }
 }
 
 .planner.active {

@@ -8,9 +8,9 @@ import { TimeSlider } from './TimeSlider'
 import { SkeletonCard } from './SkeletonCard'
 import { MeetingPlanner } from './MeetingPlanner'
 import type { TimezoneItem } from '../types/timezone'
-import type { SortOption } from '../utils/timezone'
+import { cityKey, isValidTimezone, parseCityKey, regionFromId, type SortOption } from '../utils/timezone'
 import type { Settings as SettingsType } from '../store/SettingsStore'
-import { POPULAR_TIMEZONES, ALL_TIMEZONES, ALL_LOOKUP } from '../data/popularTimezones'
+import { POPULAR_TIMEZONES, ALL_TIMEZONES } from '../data/popularTimezones'
 import { FAVORITES_EVENT } from '../constants'
 import { getFavorites } from '../store/FavoritesStore'
 import styles from './AppShell.module.css'
@@ -34,36 +34,29 @@ interface AppShellProps {
   userTimezone: string
 }
 
+const ALL_BY_CITY = new Map(ALL_TIMEZONES.map((t) => [cityKey(t.id, t.city), t]))
+
+/** Cards for the favorited cities; zones this browser doesn't know are skipped (and not counted). */
+function getFavoriteItems(favorites: string[]): TimezoneItem[] {
+  return favorites.flatMap((key) => {
+    const { id, city } = parseCityKey(key)
+    if (!isValidTimezone(id)) return []
+    return [ALL_BY_CITY.get(cityKey(id, city)) ?? { id, city, region: regionFromId(id), popularityRank: 999 }]
+  })
+}
+
 function getDisplayItems(
   activeTab: TabId,
-  favorites: string[],
+  favoriteItems: TimezoneItem[],
   customTimezones: TimezoneItem[]
 ): TimezoneItem[] {
   if (activeTab === 'popular') return POPULAR_TIMEZONES
-
-  if (activeTab === 'favorites') {
-    const favSet = new Set(favorites)
-    const fromCustom = customTimezones.filter((t) => favSet.has(t.id))
-    const favItems = favorites
-      .map(
-        (id) =>
-          ALL_LOOKUP.get(id) ?? fromCustom.find((t) => t.id === id) ?? null
-      )
-      .filter((t): t is TimezoneItem => t != null)
-    const missing = favorites.filter((id) => !favItems.some((t) => t.id === id))
-    const extra = missing.map((id) => ({
-      id,
-      city: id.split('/').pop()?.replace(/_/g, ' ') ?? id,
-      region: id.split('/')[0] ?? 'Other',
-      popularityRank: 999,
-    }))
-    return [...favItems, ...extra]
-  }
+  if (activeTab === 'favorites') return favoriteItems
 
   const seen = new Set<string>()
   const all: TimezoneItem[] = []
   for (const t of [...ALL_TIMEZONES, ...customTimezones]) {
-    const key = `${t.id}|${t.city}`
+    const key = cityKey(t.id, t.city)
     if (!seen.has(key)) {
       seen.add(key)
       all.push(t)
@@ -98,10 +91,15 @@ export function AppShell({
     return () => window.removeEventListener(FAVORITES_EVENT, handler)
   }, [])
 
-  const favorites = getFavorites()
+  /* getFavorites() returns a new array on every render (once a second while live); memoize on its contents */
+  const favoritesKey = getFavorites().join('\n')
+  const favoriteItems = useMemo(
+    () => getFavoriteItems(favoritesKey ? favoritesKey.split('\n') : []),
+    [favoritesKey]
+  )
   const displayItems = useMemo(
-    () => getDisplayItems(activeTab, favorites, customTimezones),
-    [activeTab, favorites, customTimezones]
+    () => getDisplayItems(activeTab, favoriteItems, customTimezones),
+    [activeTab, favoriteItems, customTimezones]
   )
 
   return (
@@ -123,7 +121,7 @@ export function AppShell({
             <SegmentedTabs
               activeTab={activeTab}
               onTabChange={onTabChange}
-              favoritesCount={favorites.length}
+              favoritesCount={favoriteItems.length}
             />
             {activeTab !== 'planner' && (
               <SortSelect value={sortBy} onChange={onSortChange} />

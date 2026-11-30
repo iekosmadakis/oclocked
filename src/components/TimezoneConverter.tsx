@@ -1,5 +1,12 @@
 import { useState, useMemo } from 'react'
-import { TZ_ABBREVIATIONS, convertTime, isValidTimezone, parseTime12h, parseTime24h } from '../utils/timezone'
+import {
+  TZ_ABBREVIATIONS,
+  abbreviationLabel,
+  convertTime,
+  isValidTimezone,
+  parseTime12h,
+  parseTime24h,
+} from '../utils/timezone'
 import styles from './TimezoneConverter.module.css'
 
 interface TimezoneConverterProps {
@@ -33,6 +40,8 @@ export function TimezoneConverter({ use24h }: TimezoneConverterProps) {
   /* While the draft doesn't parse, show no result rather than the previous time's */
   const draftInvalid = draft12h !== null && parseTime12h(draft12h) === null
 
+  /* Labels follow the zones' current time: EST in winter, EDT in summer (conversion uses today's offsets) */
+  const now = new Date()
   const fromIana = TZ_ABBREVIATIONS[fromTz] ?? fromTz
   const toIana = TZ_ABBREVIATIONS[toTz] ?? toTz
 
@@ -93,7 +102,7 @@ export function TimezoneConverter({ use24h }: TimezoneConverterProps) {
           >
             {ABBR_ENTRIES.map(([abbr, iana]) => (
               <option key={`from-${abbr}`} value={abbr}>
-                {abbr === 'CST_CN' ? 'CST (CN)' : abbr} — {iana.split('/').pop()?.replace(/_/g, ' ')}
+                {abbreviationLabel(abbr, now)} — {iana.split('/').pop()?.replace(/_/g, ' ')}
               </option>
             ))}
           </select>
@@ -110,7 +119,7 @@ export function TimezoneConverter({ use24h }: TimezoneConverterProps) {
           >
             {ABBR_ENTRIES.map(([abbr, iana]) => (
               <option key={`to-${abbr}`} value={abbr}>
-                {abbr === 'CST_CN' ? 'CST (CN)' : abbr} — {iana.split('/').pop()?.replace(/_/g, ' ')}
+                {abbreviationLabel(abbr, now)} — {iana.split('/').pop()?.replace(/_/g, ' ')}
               </option>
             ))}
           </select>
@@ -119,7 +128,7 @@ export function TimezoneConverter({ use24h }: TimezoneConverterProps) {
       <div className={styles.result}>
         <span className={styles.resultTime}>{result}</span>
         <span className={styles.resultLabel}>
-          {fromTz === 'CST_CN' ? 'CST (CN)' : fromTz} → {toTz === 'CST_CN' ? 'CST (CN)' : toTz}
+          {abbreviationLabel(fromTz, now)} → {abbreviationLabel(toTz, now)}
         </span>
       </div>
     </div>

@@ -8,6 +8,7 @@ import {
   getTimezoneAbbr,
   isDaytime,
   isDst,
+  formatHourDiff,
 } from '../utils/timezone'
 import styles from './TimezoneCard.module.css'
 
@@ -19,12 +20,6 @@ interface TimezoneCardProps {
   userTimezone: string
   isFavorite: boolean
   onToggleFavorite: () => void
-}
-
-function formatDiff(hours: number): string {
-  if (hours === 0) return 'same'
-  const sign = hours > 0 ? '+' : ''
-  return Number.isInteger(hours) ? `${sign}${hours}h` : `${sign}${hours.toFixed(1)}h`
 }
 
 function diffClass(hours: number): string {
@@ -103,7 +98,7 @@ export const TimezoneCard = memo(function TimezoneCard({
         <span className={styles.offset}>{offset}</span>
         {diffHours !== null && (
           <span className={`${styles.diff} ${diffClass(diffHours)}`}>
-            {formatDiff(diffHours)}
+            {formatHourDiff(diffHours)}
           </span>
         )}
         {dst && <span className={styles.dst}>DST</span>}

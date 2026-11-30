@@ -75,7 +75,8 @@
 
 .timeCopyable:hover { color: var(--accent); }
 
-.meta { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+/* Wraps on narrow cards so "UTC+05:45 +3.75h DST" doesn't overflow */
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
 
 .offset {
   font-size: 11px;
