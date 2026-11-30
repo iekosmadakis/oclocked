@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { TZ_ABBREVIATIONS, convertTime, isValidTimezone } from '../utils/timezone'
+import { TZ_ABBREVIATIONS, convertTime, isValidTimezone, parseTime12h, parseTime24h } from '../utils/timezone'
 import styles from './TimezoneConverter.module.css'
 
 interface TimezoneConverterProps {
@@ -23,21 +23,15 @@ function to12h(h: number, m: number): string {
   return `${h12}:${m.toString().padStart(2, '0')} ${period}`
 }
 
-function parse12h(value: string): { hour: number; minute: number } | null {
-  const match = value.match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/i)
-  if (!match) return null
-  let h = parseInt(match[1], 10)
-  const m = parseInt(match[2], 10)
-  if (match[3].toLowerCase() === 'pm' && h < 12) h += 12
-  if (match[3].toLowerCase() === 'am' && h === 12) h = 0
-  return { hour: h, minute: m }
-}
-
 /** Compact timezone converter with a dedicated time input. */
 export function TimezoneConverter({ use24h }: TimezoneConverterProps) {
   const [fromTz, setFromTz] = useState('UTC')
   const [toTz, setToTz] = useState('EST')
   const [hm, setHm] = useState(currentHM)
+  /* Raw 12h text while editing, so partial input like "9:3" isn't reset to the last valid time */
+  const [draft12h, setDraft12h] = useState<string | null>(null)
+  /* While the draft doesn't parse, show no result rather than the previous time's */
+  const draftInvalid = draft12h !== null && parseTime12h(draft12h) === null
 
   const fromIana = TZ_ABBREVIATIONS[fromTz] ?? fromTz
   const toIana = TZ_ABBREVIATIONS[toTz] ?? toTz
@@ -45,10 +39,10 @@ export function TimezoneConverter({ use24h }: TimezoneConverterProps) {
   const { hour, minute } = hm
 
   const result = useMemo(() => {
-    if (isNaN(hour) || isNaN(minute)) return '--:--'
+    if (draftInvalid || isNaN(hour) || isNaN(minute)) return '--:--'
     if (!isValidTimezone(fromIana) || !isValidTimezone(toIana)) return '--:--'
     return convertTime(hour, minute, fromIana, toIana, use24h)
-  }, [hour, minute, fromIana, toIana, use24h])
+  }, [draftInvalid, hour, minute, fromIana, toIana, use24h])
 
   const handleSwap = () => {
     setFromTz(toTz)
@@ -69,19 +63,21 @@ export function TimezoneConverter({ use24h }: TimezoneConverterProps) {
               className={styles.timeInput}
               value={toHHMM(hour, minute)}
               onChange={(e) => {
-                const [h, m] = e.target.value.split(':').map(Number)
-                if (!isNaN(h) && !isNaN(m)) setHm({ hour: h, minute: m })
+                const parsed = parseTime24h(e.target.value)
+                if (parsed) setHm(parsed)
               }}
             />
           ) : (
             <input
               type="text"
               className={styles.timeInput}
-              value={to12h(hour, minute)}
+              value={draft12h ?? to12h(hour, minute)}
               onChange={(e) => {
-                const parsed = parse12h(e.target.value)
+                setDraft12h(e.target.value)
+                const parsed = parseTime12h(e.target.value)
                 if (parsed) setHm(parsed)
               }}
+              onBlur={() => setDraft12h(null)}
               placeholder="h:mm AM/PM"
             />
           )}

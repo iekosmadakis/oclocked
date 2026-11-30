@@ -30,51 +30,65 @@ function formatHourLabel(h: number, use24h: boolean): string {
   return `${h - 12}p`
 }
 
-interface OverlapRange {
-  startHour: number
-  endHour: number
-  durationHours: number
+const DAY_MINUTES = 24 * 60
+
+/** True if a zone-local minute of the day falls in work hours; supports shifts that cross midnight. */
+function isWorkMinute(minute: number, workStart: number, workEnd: number): boolean {
+  const start = workStart * 60
+  const end = workEnd * 60
+  return start <= end ? minute >= start && minute < end : minute >= start || minute < end
 }
 
+interface OverlapWindow {
+  /** Base-time minute of the day the shared window starts. */
+  start: number
+  /** Window length in minutes. */
+  duration: number
+}
+
+/**
+ * Returns the base-time windows where every zone is within work hours, at minute precision
+ * so :30/:45 offsets are exact. A window crossing midnight is one window. Null if nothing to compare.
+ */
 function computeOverlap(
   zones: string[],
   baseTime: Date,
   userTimezone: string,
   workStart: number,
   workEnd: number
-): OverlapRange | null {
+): OverlapWindow[] | null {
   if (zones.length < 2) return null
 
   const userOff = getOffsetMinutes(baseTime, userTimezone)
   if (userOff === null) return null
 
-  const workRangesInUserMinutes: [number, number][] = []
-
+  const diffs: number[] = []
   for (const tz of zones) {
     const off = getOffsetMinutes(baseTime, tz)
     if (off === null) return null
-    const diff = off - userOff
-    const start = workStart * 60 + diff
-    const end = workEnd * 60 + diff
-    workRangesInUserMinutes.push([start, end])
+    diffs.push(off - userOff)
   }
 
-  let overlapStart = -Infinity
-  let overlapEnd = Infinity
-  for (const [s, e] of workRangesInUserMinutes) {
-    overlapStart = Math.max(overlapStart, s)
-    overlapEnd = Math.min(overlapEnd, e)
+  const windows: OverlapWindow[] = []
+  for (let m = 0; m < DAY_MINUTES; m++) {
+    /* zone-local minute = base minute + (zone offset - user offset) */
+    const shared = diffs.every((d) =>
+      isWorkMinute((((m + d) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES, workStart, workEnd)
+    )
+    if (!shared) continue
+    const last = windows[windows.length - 1]
+    if (last && last.start + last.duration === m) last.duration++
+    else windows.push({ start: m, duration: 1 })
   }
 
-  if (overlapStart >= overlapEnd) return null
-
-  const startHour = overlapStart / 60
-  const endHour = overlapEnd / 60
-  return {
-    startHour,
-    endHour,
-    durationHours: endHour - startHour,
+  /* Join the window running into midnight with the one starting at 00:00 */
+  const first = windows[0]
+  const last = windows[windows.length - 1]
+  if (windows.length > 1 && first.start === 0 && last.start + last.duration === DAY_MINUTES) {
+    last.duration += first.duration
+    windows.shift()
   }
+  return windows
 }
 
 function getLocalHourForColumn(
@@ -87,26 +101,38 @@ function getLocalHourForColumn(
   return ((localMinute % 1440) + 1440) % 1440 / 60
 }
 
-function formatOverlapTime(hours: number, use24h: boolean): string {
-  const h = Math.floor(((hours % 24) + 24) % 24)
-  const m = Math.round((hours - Math.floor(hours)) * 60)
-  if (use24h) return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`
+function formatMinuteOfDay(minute: number, use24h: boolean): string {
+  const m = minute % DAY_MINUTES
+  const h = Math.floor(m / 60)
+  const mm = (m % 60).toString().padStart(2, '0')
+  if (use24h) return `${h.toString().padStart(2, '0')}:${mm}`
   const period = h >= 12 ? 'PM' : 'AM'
-  const h12 = h % 12 || 12
-  return `${h12}:${m.toString().padStart(2, '0')} ${period}`
+  return `${h % 12 || 12}:${mm} ${period}`
+}
+
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m}m`
+  return m === 0 ? `${h}h` : `${h}h ${m}m`
+}
+
+function describeOverlap(windows: OverlapWindow[], use24h: boolean): string {
+  if (windows.length === 0) return 'No shared work hours'
+  const ranges = windows
+    .map((w) => `${formatMinuteOfDay(w.start, use24h)} – ${formatMinuteOfDay(w.start + w.duration, use24h)}`)
+    .join(', ')
+  const total = windows.reduce((sum, w) => sum + w.duration, 0)
+  return `Overlap: ${ranges} base time (${formatDuration(total)})`
 }
 
 /** Meeting planner with 24h timeline showing work hour overlap across timezones. */
 export function MeetingPlanner({ baseTime, use24h, userTimezone, workStart, workEnd }: MeetingPlannerProps) {
   const [zones, setZones] = useState<string[]>(getPlannerTimezones)
   const [query, setQuery] = useState('')
-  const [allTimezones, setAllTimezones] = useState<{ id: string; city: string }[]>([])
   const [searchFocused, setSearchFocused] = useState(false)
   const searchRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    getTimezoneSearchList().then(setAllTimezones)
-  }, [])
+  const allTimezones = getTimezoneSearchList()
 
   useEffect(() => {
     savePlannerTimezones(zones)
@@ -194,7 +220,7 @@ export function MeetingPlanner({ baseTime, use24h, userTimezone, workStart, work
       {overlap && (
         <div className={styles.overlapSummary}>
           <span className={styles.overlapIcon}>●</span>
-          Overlap: {formatOverlapTime(overlap.startHour, use24h)} – {formatOverlapTime(overlap.endHour, use24h)} base time ({overlap.durationHours}h)
+          {describeOverlap(overlap, use24h)}
         </div>
       )}
 
@@ -228,7 +254,7 @@ export function MeetingPlanner({ baseTime, use24h, userTimezone, workStart, work
                         ? getLocalHourForColumn(h, off, userOff)
                         : h
                       const localHour = Math.floor(localH)
-                      const isWork = localH >= workStart && localH < workEnd
+                      const isWork = isWorkMinute(localH * 60, workStart, workEnd)
 
                       return (
                         <div

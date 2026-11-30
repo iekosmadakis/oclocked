@@ -32,14 +32,10 @@ function formatDiff(hours: number): string {
 /** Search input with dropdown to add IANA timezones. */
 export function SearchBar({ baseTime, use24h, onAddTimezone }: SearchBarProps) {
   const [query, setQuery] = useState('')
-  const [allTimezones, setAllTimezones] = useState<{ id: string; city: string }[]>([])
   const [focused, setFocused] = useState(false)
   const [, setFavVersion] = useState(0)
   const wrapperRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    getTimezoneSearchList().then(setAllTimezones)
-  }, [])
+  const allTimezones = getTimezoneSearchList()
 
   useEffect(() => {
     const handler = () => setFavVersion((v) => v + 1)

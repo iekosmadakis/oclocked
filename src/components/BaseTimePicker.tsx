@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { parseTime12h, parseTime24h } from '../utils/timezone'
 import styles from './BaseTimePicker.module.css'
 
 function fmtDate(d: Date): string {
@@ -40,49 +41,34 @@ export function BaseTimePicker({
   const [isExpanded, setIsExpanded] = useState(false)
   const [dateStr, setDateStr] = useState(() => fmtDate(baseTime))
   const [timeStr, setTimeStr] = useState(() => fmtTime(baseTime, use24h))
+  const [invalid, setInvalid] = useState({ date: false, time: false })
 
-  useEffect(() => {
-    if (isExpanded) {
+  /* Fill the fields once on open; re-syncing on every baseTime change would wipe typing on each live tick */
+  const handleToggle = () => {
+    if (!isExpanded) {
       setDateStr(fmtDate(baseTime))
       setTimeStr(fmtTime(baseTime, use24h))
+      setInvalid({ date: false, time: false })
     }
-  }, [isExpanded, baseTime, use24h])
+    setIsExpanded(!isExpanded)
+  }
 
   const handleUseNow = () => {
-    const now = new Date()
-    onBaseTimeChange(now, true)
-    setDateStr(fmtDate(now))
-    setTimeStr(fmtTime(now, use24h))
+    onBaseTimeChange(new Date(), true)
     setIsExpanded(false)
   }
 
   const handleApply = () => {
-    try {
-      const [y, m, day] = dateStr.split('-').map(Number)
-      let hours: number
-      let minutes: number
-      if (use24h) {
-        const [h, min] = timeStr.split(':').map(Number)
-        hours = h ?? 0
-        minutes = min ?? 0
-      } else {
-        const match = timeStr.match(/(\d+):(\d+)\s*(am|pm)/i)
-        if (match) {
-          hours = parseInt(match[1], 10)
-          minutes = parseInt(match[2], 10)
-          if (match[3].toLowerCase() === 'pm' && hours < 12) hours += 12
-          if (match[3].toLowerCase() === 'am' && hours === 12) hours = 0
-        } else {
-          hours = 0
-          minutes = 0
-        }
-      }
-      const date = new Date(y, m - 1, day, hours, minutes, 0, 0)
-      if (!isNaN(date.getTime())) {
-        onBaseTimeChange(date, false)
-        setIsExpanded(false)
-      }
-    } catch { /* invalid input */ }
+    const [y, m, day] = dateStr.split('-').map(Number)
+    const time = use24h ? parseTime24h(timeStr) : parseTime12h(timeStr)
+    const date = new Date(y, m - 1, day, time?.hour ?? 0, time?.minute ?? 0, 0, 0)
+    /* Invalid input is flagged and keeps the picker open instead of silently applying midnight */
+    if (isNaN(date.getTime()) || !time) {
+      setInvalid({ date: isNaN(date.getTime()), time: !time })
+      return
+    }
+    onBaseTimeChange(date, false)
+    setIsExpanded(false)
   }
 
   return (
@@ -90,7 +76,7 @@ export function BaseTimePicker({
       <button
         type="button"
         className={styles.trigger}
-        onClick={() => setIsExpanded(!isExpanded)}
+        onClick={handleToggle}
         aria-expanded={isExpanded}
       >
         <span className={styles.label}>Base time</span>
@@ -114,13 +100,23 @@ export function BaseTimePicker({
               <input
                 type="date"
                 value={dateStr}
-                onChange={(e) => setDateStr(e.target.value)}
+                onChange={(e) => {
+                  setDateStr(e.target.value)
+                  setInvalid((v) => ({ ...v, date: false }))
+                }}
+                aria-label="Date"
+                aria-invalid={invalid.date}
                 className={styles.input}
               />
               <input
                 type={use24h ? 'time' : 'text'}
                 value={timeStr}
-                onChange={(e) => setTimeStr(e.target.value)}
+                onChange={(e) => {
+                  setTimeStr(e.target.value)
+                  setInvalid((v) => ({ ...v, time: false }))
+                }}
+                aria-label="Time"
+                aria-invalid={invalid.time}
                 placeholder={use24h ? undefined : 'h:mm am/pm'}
                 className={styles.input}
               />

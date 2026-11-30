@@ -130,9 +130,14 @@
 .dayNight { font-size: 12px; opacity: .6; }
 
 .tzId {
+  /* Long IDs (America/Argentina/Buenos_Aires) truncate instead of overflowing narrow cards */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 10px;
   color: var(--text-muted);
   font-family: var(--font-mono);
 }
 
-.date { font-size: 10px; color: var(--text-muted); margin-left: auto; }
+.date { flex-shrink: 0; font-size: 10px; color: var(--text-muted); margin-left: auto; }
