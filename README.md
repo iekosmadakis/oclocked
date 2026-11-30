@@ -15,13 +15,15 @@ Timezone dashboard built with React, TypeScript, and the Intl API. Compare times
 ## Stack
 
 - **React 19** with strict mode, `memo`, and hook-based state management
-- **TypeScript 5.9** with strict compiler flags (`noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`)
-- **Vite 7** for dev server (HMR) and production bundling
+- **TypeScript 7** with strict compiler flags (`noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`)
+- **Vite 8** for dev server (HMR) and production bundling
 - **CSS Modules** with custom properties for theming (light/dark/system)
 - **Intl API** (`DateTimeFormat`, `supportedValuesOf`) for timezone resolution, offset calculation, and DST detection — no third-party date libraries
 - **localStorage** for client-side persistence (settings, favorites, planner state)
 
 ## Getting Started
+
+Requires **Node.js 26 LTS**. The `engines` field in `package.json` pins the same major version.
 
 ```bash
 npm install
