@@ -11,3 +11,11 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 )
 
+/* Production builds cache themselves for offline use; see the service worker in vite.config.ts */
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      /* Offline support is a bonus; the app works without it */
+    })
+  })
+}
