@@ -33,61 +33,67 @@
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   flex-shrink: 0;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The wordmark's O is the logo, drawn over the (invisible) letter at the letter's size */
+.o {
+  position: relative;
+  color: transparent;
 }
 
 .mark {
-  flex-shrink: 0;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.8em;
+  height: 0.8em;
+  /* Centred on the letter's ink, which sits a little right of and below its box's centre */
+  translate: calc(-50% + 0.016em) calc(-50% + 0.017em);
 }
 
-.mark rect {
-  fill: #1b2340;
+.ring {
+  fill: var(--accent);
 }
 
-/* Each row of the O, light to deep, shifted like a time zone offset (lengths are SVG units) */
-.mark path:nth-of-type(1) {
-  fill: #ddd3fe;
-  transform: translateX(1.8px);
+.sun {
+  fill: #f59e0b;
 }
 
-.mark path:nth-of-type(2) {
-  fill: #c4b2fd;
-  transform: translateX(0.6px);
+.moon {
+  fill: #94a3b8;
 }
 
-.mark path:nth-of-type(3) {
-  fill: #ab91fa;
-  transform: translateX(-0.6px);
+:global([data-theme='dark']) .sun {
+  fill: #f5cd62;
 }
 
-.mark path:nth-of-type(4) {
-  fill: #9373f6;
-  transform: translateX(-1.8px);
+:global([data-theme='dark']) .moon {
+  fill: #dde3f0;
 }
 
-/* Pointing at the logo lines the rows up into one O */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .mark path {
-    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+/* High-contrast modes draw the plain letter instead */
+@media (forced-colors: active) {
+  .o {
+    color: inherit;
   }
 
-  .brand:hover .mark path {
-    transform: none;
+  .mark {
+    display: none;
   }
 }
 
-.o {
-  color: var(--accent);
-}
-
-/* Narrow phones: the logo mark alone leaves the search room to breathe */
+/* Narrow phones: the logo alone, a little larger, leaves the search room to breathe */
 @media (max-width: 459px) {
+  .o {
+    font-size: 1.6em;
+  }
+
   .wordmark {
     position: absolute;
     width: 1px;

@@ -11,7 +11,7 @@ import { World } from './components/World.tsx'
 import { useNow } from './hooks/useNow.ts'
 import { useStore } from './hooks/useStore.ts'
 import { DEFAULT_MEETING_LENGTH, readSharedPlan } from './lib/meeting.ts'
-import { inTravelRange, isValidZone } from './lib/time.ts'
+import { inTravelRange, isValidZone, zonedTime } from './lib/time.ts'
 import { canonicalZone, defaultCityName, placeFromKey, placeKey, UTC_PLACE } from './lib/zones.ts'
 import { favoritesStore, toggleFavorite } from './store/favorites.ts'
 import { plannerStore } from './store/planner.ts'
@@ -144,6 +144,8 @@ export function App() {
   }, [])
 
   const live = pinned === null
+  /* The logo's sun follows the time of day on the big clock */
+  const shown = zonedTime(baseTime, reference.zone)
   const grid = {
     favorites: favoriteSet,
     time,
@@ -156,7 +158,7 @@ export function App() {
 
   return (
     <div className={styles.app}>
-      <Header>
+      <Header hours={shown ? shown.hour + shown.minute / 60 : 9}>
         <SearchBox
           inHeader
           label="Search cities and time zones"
