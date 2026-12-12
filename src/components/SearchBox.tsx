@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { useDismiss } from '../hooks/useDismiss.ts'
 import { formatDiff, formatTime, zonedTime } from '../lib/time.ts'
-import { placeSubtitle, searchPlaces } from '../lib/zones.ts'
+import { placeSubtitle, prepareSearch, searchPlaces } from '../lib/zones.ts'
 import type { Place } from '../types.ts'
 import { Icon } from './Icon.tsx'
 import styles from './SearchBox.module.css'
@@ -101,7 +101,10 @@ export function SearchBox({
           setActive(0)
           setOpen(true)
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setOpen(true)
+          prepareSearch()
+        }}
         onKeyDown={onKeyDown}
       />
       {query ? (

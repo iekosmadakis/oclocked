@@ -18,7 +18,7 @@ import {
 } from '../lib/time.ts'
 import { placeSubtitle } from '../lib/zones.ts'
 import { toast } from '../store/toast.ts'
-import type { Place } from '../types.ts'
+import type { Place, ZonedTime } from '../types.ts'
 import { Icon } from './Icon.tsx'
 import styles from './ClockCard.module.css'
 
@@ -26,8 +26,8 @@ interface ClockCardProps {
   place: Place
   /** Instant shown, as epoch ms (a number keeps the memo cheap). */
   time: number
-  /** Zone differences and "Tomorrow" are relative to. */
-  refZone: string
+  /** The reference clock at that instant, which differences and "Tomorrow" are relative to. */
+  refTime: ZonedTime | null
   use24h: boolean
   workStart: number
   workEnd: number
@@ -39,7 +39,7 @@ interface ClockCardProps {
 export const ClockCard = memo(function ClockCard({
   place,
   time,
-  refZone,
+  refTime,
   use24h,
   workStart,
   workEnd,
@@ -49,10 +49,9 @@ export const ClockCard = memo(function ClockCard({
   const date = new Date(time)
   const t = zonedTime(date, place.zone)
   if (!t) return null
-  const ref = zonedTime(date, refZone)
   const status = availability(t, place.country, workStart, workEnd)
   const { digits, period } = clockParts(t, use24h)
-  const relative = ref ? relativeDay(dayDiff(t, ref)) : ''
+  const relative = refTime ? relativeDay(dayDiff(t, refTime)) : ''
   const subtitle = placeSubtitle(place)
   const change = nextTransition(date, place.zone)
   const changeDay = change && zonedTime(change.at, place.zone)
@@ -105,14 +104,14 @@ export const ClockCard = memo(function ClockCard({
 
       <div className={styles.meta}>
         <span className={styles.zone}>{zoneLabel(place.zone, t.offset)}</span>
-        {ref && <span className={styles.diff}>{formatDiff(t.offset - ref.offset)}</span>}
+        {refTime && <span className={styles.diff}>{formatDiff(t.offset - refTime.offset)}</span>}
       </div>
 
       <div className={styles.foot}>
         <span className={styles.status} data-status={status}>
           {AVAILABILITY_LABELS[status]}
         </span>
-        {isDst(date, place.zone) && (
+        {isDst(date, place.zone, t.offset) && (
           <span className={styles.badge} title="Daylight saving time is in effect">
             DST
           </span>

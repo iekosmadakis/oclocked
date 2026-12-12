@@ -8,6 +8,12 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
   transition: border-color 0.15s, box-shadow 0.15s;
+  /*
+   * The browser skips laying out and painting cards off screen (World has 255). Until a card is first
+   * shown, the height of its contents (without padding and border) holds its place.
+   */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 181px;
 }
 
 .card:hover {
@@ -201,6 +207,7 @@
 @media (max-width: 559px) {
   .card {
     padding: 12px 10px 12px 12px;
+    contain-intrinsic-size: auto 172px;
   }
 
   .name {

@@ -227,6 +227,11 @@ function getSearchIndex(): SearchEntry[] {
   return searchIndex
 }
 
+/** Builds the search index ahead of the first query (when a search box gets focus), so typing starts instantly. */
+export function prepareSearch(): void {
+  getSearchIndex()
+}
+
 const startsWord = (text: string, q: string) => text.startsWith(q) || text.includes(` ${q}`) || text.includes(`-${q}`)
 
 /** How well an entry matches: 0 exact name, 1 name or word prefix, 2 inside a name or country, 3 zone ID; -1 none. */

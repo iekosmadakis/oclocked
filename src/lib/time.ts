@@ -337,11 +337,13 @@ function standardOffset(date: Date, zone: string): number | null {
   return standard
 }
 
-/** True while a zone is ahead of its standard offset, i.e. on daylight saving (summer) time. */
-export function isDst(date: Date, zone: string): boolean {
-  const now = offsetMinutes(date, zone)
+/**
+ * True while a zone is ahead of its standard offset, i.e. on daylight saving (summer) time. Pass the
+ * zone's offset at the date when you have it, to save reading it again.
+ */
+export function isDst(date: Date, zone: string, offset = offsetMinutes(date, zone)): boolean {
   const standard = standardOffset(date, zone)
-  return now !== null && standard !== null && now > standard
+  return offset !== null && standard !== null && offset > standard
 }
 
 export interface Transition {

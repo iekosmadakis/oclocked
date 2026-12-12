@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Header } from './components/Header.tsx'
 import { MyClocks } from './components/MyClocks.tsx'
 import { Planner } from './components/Planner.tsx'
@@ -94,6 +94,8 @@ export function App() {
 
   const baseTime = pinned ?? now
   const time = baseTime.getTime()
+  /* The clock grids (up to 255 cards) catch up at a lower priority, so dragging through the day stays smooth */
+  const gridTime = useDeferredValue(time)
 
   /* Zones this browser doesn't know stay saved but aren't shown */
   const favorites = useMemo(
@@ -148,7 +150,7 @@ export function App() {
   const shown = zonedTime(baseTime, reference.zone)
   const grid = {
     favorites: favoriteSet,
-    time,
+    time: gridTime,
     refZone: reference.zone,
     use24h: settings.use24h,
     workStart: settings.workStart,
