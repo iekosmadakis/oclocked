@@ -1,7 +1,9 @@
 {
   "name": "oclocked",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "description": "World clocks, time travel and a meeting planner that finds the hours everyone is at work.",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "engines": {
     "node": "26.x"
@@ -10,17 +12,19 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@fontsource-variable/outfit": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0"
-  },
-  "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "vite": "^8.4.2"
   }
 }

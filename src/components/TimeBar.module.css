@@ -1,0 +1,239 @@
+.bar {
+  display: grid;
+  gap: 20px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+
+@media (min-width: 900px) {
+  .bar {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    gap: 40px;
+    padding: 26px 30px;
+  }
+}
+
+.clock {
+  min-width: 0;
+}
+
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.live,
+.travel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-radius: 999px;
+}
+
+.live {
+  color: var(--work);
+  background: var(--work-bg);
+}
+
+.travel {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.liveDot {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.place {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.time {
+  margin: 6px 0 4px;
+  font-size: clamp(46px, 11vw, 68px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.seconds {
+  margin-left: 2px;
+  font-size: 0.42em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+.period {
+  margin-left: 8px;
+  font-size: 0.36em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+
+.date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 15px;
+  color: var(--text-2);
+}
+
+.zone {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.controls {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.range {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.range:focus {
+  outline: none;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  background: var(--surface-3);
+  border-radius: 999px;
+}
+
+.range::-moz-range-track {
+  height: 6px;
+  background: var(--surface-3);
+  border-radius: 999px;
+}
+
+.range::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  background: var(--accent-fill);
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(17, 22, 42, 0.3);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: transform 0.12s var(--ease);
+}
+
+.range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: var(--accent-fill);
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(17, 22, 42, 0.3);
+}
+
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+.range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timeInput {
+  width: 108px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeInput[aria-invalid='true'] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent);
+}
+
+.dateInput {
+  width: 150px;
+}
+
+.reference {
+  flex: 1;
+  min-width: 160px;
+}
+
+.now {
+  flex-shrink: 0;
+}
+
+@media (max-width: 519px) {
+  .timeInput,
+  .dateInput {
+    flex: 2;
+    width: auto;
+    min-width: 0;
+  }
+
+  /* A native date field needs room for the full date and its picker icon */
+  .dateInput {
+    flex-grow: 3;
+  }
+
+  .reference,
+  .now {
+    flex: 1 1 100%;
+  }
+}

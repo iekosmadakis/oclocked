@@ -23,13 +23,3 @@ export function writeStorage(key: string, value: string): void {
     memory.set(key, value)
   }
 }
-
-/** Removes a stored value. */
-export function removeStorage(key: string): void {
-  memory.delete(key)
-  try {
-    localStorage.removeItem(key)
-  } catch {
-    /* storage unavailable: nothing to remove */
-  }
-}

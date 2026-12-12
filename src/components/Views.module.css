@@ -1,0 +1,125 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.count {
+  font-size: 14px;
+  color: var(--text-3);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.regions {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin: -2px;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.regions::-webkit-scrollbar {
+  display: none;
+}
+
+/* Phones: region chips get the whole row and scroll sideways */
+@media (max-width: 639px) {
+  .regions {
+    flex: 1 1 100%;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(214px, 1fr));
+    gap: 14px;
+  }
+}
+
+.section + .section {
+  margin-top: 32px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.sectionTitle {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sectionCount {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 560px;
+  margin: 24px auto;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 16px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 16px;
+}
+
+.emptyTitle {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Focused only to keep keyboard focus in place after the last clock goes; it isn't a control */
+.emptyTitle:focus {
+  outline: none;
+}
+
+.emptyText {
+  margin-top: 6px;
+  color: var(--text-2);
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}

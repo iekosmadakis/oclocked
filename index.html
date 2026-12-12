@@ -2,33 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <script>
-      (function(){
-        try {
-          var key = 'oclocked-settings';
-          var legacy = localStorage.getItem('zonest-settings');
-          if (legacy) { localStorage.setItem(key, legacy); localStorage.removeItem('zonest-settings'); }
-          var s = localStorage.getItem(key);
-          var theme = 'system';
-          if (s) { var p = JSON.parse(s); theme = p.theme || theme; }
-          var resolved = theme === 'system'
-            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-            : theme;
-          document.documentElement.setAttribute('data-theme', resolved);
-        } catch {}
-      })();
-    </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="OClocked – A minimal timezone dashboard for viewing and comparing time zones across the world. Search, favorite, and sort timezones by region." />
-    <title>OClocked – Timezone Dashboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <meta name="theme-color" content="#f4f5fa" />
+    <script>
+      /* Paint the saved theme before the app loads; the app keeps it in sync afterwards */
+      try {
+        var theme = (JSON.parse(localStorage.getItem('oclocked-settings')) || {}).theme
+        var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0a0f1d')
+      } catch (e) {}
+    </script>
+    <title>OClocked – World clocks and meeting planner</title>
+    <meta name="description" content="See the time anywhere, travel to any moment, and find meeting hours that work for everyone. Free, private, and works offline." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body>
     <div id="root"></div>
-    <noscript>Enable JavaScript to use OClocked.</noscript>
+    <noscript>OClocked needs JavaScript to show the time.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

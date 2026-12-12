@@ -1,0 +1,33 @@
+.region {
+  position: fixed;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 100;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  text-align: center;
+  background: #161c31;
+  border-radius: 12px;
+  box-shadow: var(--shadow-3);
+  animation: toast-in 0.2s var(--ease);
+}
+
+:global([data-theme='dark']) .toast {
+  background: #2b3759;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
