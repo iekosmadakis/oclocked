@@ -42,17 +42,44 @@
   letter-spacing: -0.025em;
 }
 
+.mark {
+  flex-shrink: 0;
+}
+
 .mark rect {
   fill: #1b2340;
 }
 
-.mark circle,
-.mark path {
-  fill: none;
-  stroke: #b49cfb;
-  stroke-width: 2.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* Each row of the O, light to deep, shifted like a time zone offset (lengths are SVG units) */
+.mark path:nth-of-type(1) {
+  fill: #ddd3fe;
+  transform: translateX(1.8px);
+}
+
+.mark path:nth-of-type(2) {
+  fill: #c4b2fd;
+  transform: translateX(0.6px);
+}
+
+.mark path:nth-of-type(3) {
+  fill: #ab91fa;
+  transform: translateX(-0.6px);
+}
+
+.mark path:nth-of-type(4) {
+  fill: #9373f6;
+  transform: translateX(-1.8px);
+}
+
+/* Pointing at the logo lines the rows up into one O */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .mark path {
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .brand:hover .mark path {
+    transform: none;
+  }
 }
 
 .o {
