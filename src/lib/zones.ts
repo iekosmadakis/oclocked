@@ -5,8 +5,8 @@ import type { Place, Region } from '../types.ts'
 import { isValidZone, offsetMinutes, resolvedZone } from './time.ts'
 
 /**
- * Zone IDs with a current name: pre-rename IDs that browsers (via CLDR) still report from
- * Intl.supportedValuesOf, and the IANA links three of the app's cities were once saved under.
+ * Zone IDs with a current name: pre-rename IDs that browsers (via CLDR) still report, both from
+ * Intl.supportedValuesOf and as the user's own zone.
  */
 const RENAMED_ZONES = new Map<string, string>([
   ['Africa/Asmera', 'Africa/Asmara'],
@@ -19,15 +19,12 @@ const RENAMED_ZONES = new Map<string, string>([
   ['America/Jujuy', 'America/Argentina/Jujuy'],
   ['America/Louisville', 'America/Kentucky/Louisville'],
   ['America/Mendoza', 'America/Argentina/Mendoza'],
-  ['America/Montreal', 'America/Toronto'],
   ['Asia/Calcutta', 'Asia/Kolkata'],
   ['Asia/Katmandu', 'Asia/Kathmandu'],
   ['Asia/Rangoon', 'Asia/Yangon'],
   ['Asia/Saigon', 'Asia/Ho_Chi_Minh'],
   ['Atlantic/Faeroe', 'Atlantic/Faroe'],
-  ['Australia/Canberra', 'Australia/Sydney'],
   ['Europe/Kiev', 'Europe/Kyiv'],
-  ['Europe/Nicosia', 'Asia/Nicosia'],
   ['Pacific/Enderbury', 'Pacific/Kanton'],
   ['Pacific/Ponape', 'Pacific/Pohnpei'],
   ['Pacific/Truk', 'Pacific/Chuuk'],
@@ -117,18 +114,12 @@ function cleanName(name: string): string {
   return name.replace(/\s/g, ' ').replace(UNSAFE_CHARACTERS, '').replace(/ {2,}/g, ' ').trim()
 }
 
-/**
- * Splits a place key into its current zone and name. A bare zone ID (saved before keys carried
- * the city) gets the name defaultName picks for it, by default the city in the ID.
- */
-export function parsePlaceKey(
-  key: string,
-  defaultName: (zone: string) => string = cityFromZone
-): { zone: string; name: string } {
+/** Splits a place key into its zone, as canonicalZone names it, and a clean name: the city in the zone ID if it has none. */
+export function parsePlaceKey(key: string): { zone: string; name: string } {
   const sep = key.indexOf('|')
   const zone = canonicalZone((sep === -1 ? key : key.slice(0, sep)).trim())
   const name = sep === -1 ? '' : cleanName(key.slice(sep + 1))
-  return { zone, name: name || defaultName(zone) }
+  return { zone, name: name || cityFromZone(zone) }
 }
 
 export const UTC_PLACE: Place = {
@@ -141,8 +132,8 @@ export const UTC_PLACE: Place = {
 }
 
 /** The place for a key: the app's own city where it has it, else one named in the key. */
-export function placeFromKey(key: string, defaultName?: (zone: string) => string): Place {
-  const { zone, name } = parsePlaceKey(key, defaultName)
+export function placeFromKey(key: string): Place {
+  const { zone, name } = parsePlaceKey(key)
   const normalized = placeKey(zone, name)
   if (normalized === UTC_PLACE.key) return UTC_PLACE
   return (

@@ -137,8 +137,4 @@ self.addEventListener('fetch', (event) => {
 
 export default defineConfig({
   plugins: [react(), contentSecurityPolicy(), serviceWorker()],
-  build: {
-    outDir: 'dist',
-    sourcemap: false,
-  },
 })

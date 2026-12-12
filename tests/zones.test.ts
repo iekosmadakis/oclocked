@@ -15,13 +15,13 @@ import {
 test('old zone names map to current ones', () => {
   assert.equal(canonicalZone('Asia/Calcutta'), 'Asia/Kolkata')
   assert.equal(canonicalZone('Europe/Kiev'), 'Europe/Kyiv')
-  assert.equal(canonicalZone('America/Montreal'), 'America/Toronto')
   assert.equal(canonicalZone('Europe/Paris'), 'Europe/Paris')
 })
 
 test('zone IDs get their usual spelling, and UTC one name', () => {
   assert.equal(canonicalZone('asia/tokyo'), 'Asia/Tokyo')
   assert.equal(canonicalZone('ASIA/CALCUTTA'), 'Asia/Kolkata')
+  assert.equal(canonicalZone('US/Pacific'), 'America/Los_Angeles')
   for (const utc of ['UTC', 'Etc/UTC', 'Etc/GMT', 'GMT', 'Etc/Universal', 'Zulu']) assert.equal(canonicalZone(utc), 'UTC', utc)
   assert.equal(canonicalZone('Not/AZone'), 'Not/AZone')
   /* The app's own zones are left as they are */
@@ -46,8 +46,6 @@ test('saved keys find the app’s own cities', () => {
   assert.equal(tokyo.country, 'JP')
   assert.equal(tokyo.region, 'Asia')
   assert.ok(tokyo.rank < 10_000)
-  const montreal = placeFromKey('America/Montreal|Montreal')
-  assert.equal(montreal.key, 'America/Toronto|Montreal')
   assert.equal(placeFromKey('UTC|UTC'), UTC_PLACE)
   const outside = placeFromKey('America/Halifax|Halifax')
   assert.equal(outside.region, 'Americas')

@@ -41,10 +41,10 @@ export function storedValue<T>(key: string, parse: (raw: string | null) => T): S
 }
 
 /**
- * Reads a saved list of place keys. Zones saved under a former name map to the current one, and bare
- * zone IDs (saved before keys carried the city) get the name defaultName picks.
+ * Reads a saved list of place keys, each tidied by parsePlaceKey (a browser update can change what a
+ * zone is called), without duplicates.
  */
-export function parsePlaceKeys(raw: string | null, defaultName?: (zone: string) => string): string[] {
+export function parsePlaceKeys(raw: string | null): string[] {
   if (!raw) return []
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -52,7 +52,7 @@ export function parsePlaceKeys(raw: string | null, defaultName?: (zone: string) 
     const keys = parsed
       .filter((x): x is string => typeof x === 'string')
       .map((key) => {
-        const { zone, name } = parsePlaceKey(key, defaultName)
+        const { zone, name } = parsePlaceKey(key)
         return placeKey(zone, name)
       })
     return [...new Set(keys)]

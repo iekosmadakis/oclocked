@@ -1,8 +1,8 @@
 import { MAX_PLANNER_PLACES } from '../lib/meeting.ts'
 import { parsePlaceKeys, storedValue } from './store.ts'
 
-/* Saved before the planner kept city names, bare zone IDs show the city named in the ID, as they did */
-export const plannerStore = storedValue('oclocked-planner', (raw) => parsePlaceKeys(raw))
+/** The planner's places, by key, top to bottom. */
+export const plannerStore = storedValue('oclocked-planner', parsePlaceKeys)
 
 /** Adds places (by key) to the planner, up to its limit, skipping ones already there. */
 export function addToPlanner(added: readonly string[]): void {
