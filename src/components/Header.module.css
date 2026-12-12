@@ -44,6 +44,7 @@
 /* The wordmark's O is the logo, drawn over the (invisible) letter at the letter's size */
 .o {
   position: relative;
+  margin-right: 0.03em; /* the sun (or moon) stands a little proud of the ring, so it needs room to set beside the C */
   color: transparent;
 }
 
