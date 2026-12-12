@@ -1,0 +1,2 @@
+# Text files are LF on every platform, so every checkout builds the same files
+* text=auto eol=lf
